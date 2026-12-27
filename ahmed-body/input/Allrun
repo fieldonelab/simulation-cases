@@ -1,0 +1,15 @@
+#!/bin/bash
+# OpenFOAM 11 컨테이너 안에서: 격자 → 계산 → yPlus → VTK
+source /opt/openfoam11/etc/bashrc
+set -e
+cd "$(dirname "$0")"
+NP=${NP:-12}
+blockMesh > log.blockMesh 2>&1
+surfaceFeatures > log.surfaceFeatures 2>&1
+snappyHexMesh -overwrite > log.snappyHexMesh 2>&1
+checkMesh > log.checkMesh 2>&1 || true
+decomposePar -force > log.decomposePar 2>&1
+mpirun --allow-run-as-root -np "$NP" foamRun -parallel > log.foamRun 2>&1
+reconstructPar -latestTime > log.reconstructPar 2>&1
+foamPostProcess -solver incompressibleFluid -func yPlus -latestTime > log.yPlus 2>&1 || true
+foamToVTK -latestTime -fields '(U p k omega nut)' > log.foamToVTK 2>&1
